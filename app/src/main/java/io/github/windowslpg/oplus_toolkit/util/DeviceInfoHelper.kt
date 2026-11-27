@@ -55,6 +55,7 @@ object DeviceInfoHelper {
     }
 
     private fun getSocInfo(): String {
+        // Retrieve raw SoC identifier without mapping to commercial names
         val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Build.SOC_MODEL.trim()
         } else {
@@ -65,50 +66,14 @@ object DeviceInfoHelper {
             .ifBlank { getSystemProperty("ro.board.platform") }
             .ifBlank { Build.HARDWARE }
 
-        val platform = getSystemProperty("ro.board.platform")
-            .ifBlank { Build.HARDWARE }
-            .lowercase()
-
-        val socUpper = socModel.uppercase()
-        val commercialName = when {
-            socUpper.contains("SM8750") || platform == "sun" -> "高通骁龙 8 至尊版"
-            socUpper.contains("SM8650") || platform == "pineapple" -> "高通骁龙 8 Gen 3"
-            socUpper.contains("SM8635") || platform == "lanai" -> "高通骁龙 8s Gen 3"
-            socUpper.contains("SM8550") || platform == "kalama" -> "高通骁龙 8 Gen 2"
-            socUpper.contains("SM8475") || platform == "cape" -> "高通骁龙 8+ Gen 1"
-            socUpper.contains("SM8450") || platform == "taro" -> "高通骁龙 8 Gen 1"
-            socUpper.contains("SM7675") || platform == "cliffs" -> "高通骁龙 7+ Gen 3"
-            socUpper.contains("SM7550") || platform == "crow" -> "高通骁龙 7 Gen 3"
-            socUpper.contains("SM7475") -> "高通骁龙 7+ Gen 2"
-            socUpper.contains("SM8350") || platform == "lahaina" -> "高通骁龙 888"
-            socUpper.contains("SM8250") || platform == "kona" -> "高通骁龙 865"
-            socUpper.contains("SM8150") || platform == "msmnile" -> "高通骁龙 855"
-            socUpper.contains("SM7325") -> "高通骁龙 778G"
-            socUpper.contains("SM7250") || platform == "lito" -> "高通骁龙 765G"
-            socUpper.contains("MT6991") -> "联发科天玑 9400"
-            socUpper.contains("MT6989") -> "联发科天玑 9300"
-            socUpper.contains("MT6985") -> "联发科天玑 9200"
-            socUpper.contains("MT6983") -> "联发科天玑 9000"
-            socUpper.contains("MT6897") -> "联发科天玑 8300"
-            socUpper.contains("MT6895") -> "联发科天玑 8100"
-            socUpper.contains("MT6893") -> "联发科天玑 1200"
-            socUpper.contains("MT6877") -> "联发科天玑 7050"
-            socUpper.contains("MT6833") -> "联发科天玑 700"
-            else -> null
-        }
-
+        // Return the identifier directly if available, otherwise fall back to platform or placeholder
         return when {
-            commercialName != null && socModel.isNotBlank() && !commercialName.contains(socModel, ignoreCase = true) -> {
-                "$commercialName ($socModel)"
+            socModel.isNotBlank() -> socModel
+            else -> {
+                val platform = getSystemProperty("ro.board.platform")
+                    .ifBlank { Build.HARDWARE }
+                if (platform.isNotBlank()) platform else "未知 SoC"
             }
-            commercialName != null -> commercialName
-            socModel.isNotBlank() -> when {
-                socUpper.startsWith("SM") -> "高通骁龙 $socModel"
-                socUpper.startsWith("MT") -> "联发科 $socModel"
-                else -> socModel
-            }
-            platform.isNotBlank() -> platform
-            else -> "未知 SoC"
         }
     }
 
@@ -134,21 +99,9 @@ object DeviceInfoHelper {
     }
 
     private fun getOsVersion(): String {
+        // Return only Android version, without ColorOS parsing
         val androidRelease = Build.VERSION.RELEASE
-        val oplusRom = getSystemProperty("ro.build.version.oplusrom")
-            .ifBlank { getSystemProperty("ro.rom.different.version") }
-
-        val baseInfo = "Android $androidRelease"
-        return if (oplusRom.isNotBlank()) {
-            val romTag = when {
-                oplusRom.startsWith("ColorOS", ignoreCase = true) -> oplusRom
-                oplusRom.startsWith("V", ignoreCase = true) -> "ColorOS $oplusRom"
-                else -> "ColorOS V$oplusRom"
-            }
-            "$baseInfo · $romTag"
-        } else {
-            baseInfo
-        }
+        return "Android $androidRelease"
     }
 
     private fun getBuildVersion(): String {
