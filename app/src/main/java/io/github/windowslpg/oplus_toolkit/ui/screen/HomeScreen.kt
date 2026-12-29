@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.Card
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.windowslpg.oplus_toolkit.R
+import io.github.windowslpg.oplus_toolkit.data.root.LocalInstallHelper
 import io.github.windowslpg.oplus_toolkit.util.DeviceInfo
 import io.github.windowslpg.oplus_toolkit.util.DeviceInfoHelper
 import kotlinx.coroutines.launch
@@ -349,6 +351,26 @@ fun HomeScreen(
                         }
                     }
                 }
+
+                // =========================================================
+                // 固定底部区域：其他功能（以后新增主功能卡片请加在此区域上方）
+                // =========================================================
+                item(key = "other_features") {
+                    OtherFeaturesCard(
+                        onUnlockLocalInstall = {
+                            if (!uiState.isRootGranted) {
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("未获取到 Root 权限，解锁本地安装需要 Root 权限！")
+                                }
+                            } else {
+                                coroutineScope.launch {
+                                    val result = LocalInstallHelper.unlockLocalInstall(context)
+                                    snackbarHostState.showSnackbar(result.message)
+                                }
+                            }
+                        }
+                    )
+                }
             }
         }
     }
@@ -574,5 +596,86 @@ private fun CompactDeviceInfoRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/**
+ * 主页底部「其他功能」卡片：
+ * 存放轻量快捷工具按钮（以后新增小按钮直接往 Column 里加）。
+ */
+@Composable
+private fun OtherFeaturesCard(
+    onUnlockLocalInstall: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Text(
+                text = "其他功能",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 解锁本地安装小按钮
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onUnlockLocalInstall),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SystemUpdateAlt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "解锁本地安装",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "开启飞行模式并重启软件更新（完成后请关闭飞行模式）",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
     }
 }

@@ -1,4 +1,4 @@
-﻿package io.github.windowslpg.oplus_toolkit.util
+package io.github.windowslpg.oplus_toolkit.util
 
 import android.app.ActivityManager
 import android.content.Context
@@ -23,7 +23,7 @@ data class DeviceInfo(
 ) {
     companion object {
         val EMPTY = DeviceInfo(
-            model = "${Build.MANUFACTURER} ${Build.MODEL}",
+            model = Build.MODEL,
             soc = "检测中...",
             ramStorage = "检测中...",
             osVersion = "Android ${Build.VERSION.RELEASE}",
@@ -113,42 +113,11 @@ object DeviceInfoHelper {
     }
 
     private fun getDeviceModel(): String {
-        val marketName = getSystemProperty("ro.oplus.market.name")
-            .ifBlank { getSystemProperty("ro.vendor.oplus.market.name") }
-            .ifBlank { getSystemProperty("ro.product.model.nick") }
-
-        val manufacturer = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
-        val model = Build.MODEL
-
-        return when {
-            marketName.isNotBlank() && !model.contains(marketName, ignoreCase = true) -> {
-                "$manufacturer $model $marketName"
-            }
-            marketName.isNotBlank() -> {
-                "$manufacturer $model"
-            }
-            else -> {
-                "$manufacturer $model"
-            }
-        }.trim()
+        return Build.MODEL.trim().ifBlank { "未知型号" }
     }
 
     private fun getOsVersion(): String {
-        val androidRelease = Build.VERSION.RELEASE
-        val oplusRom = getSystemProperty("ro.build.version.oplusrom")
-            .ifBlank { getSystemProperty("ro.rom.different.version") }
-
-        val baseInfo = "Android $androidRelease"
-        return if (oplusRom.isNotBlank()) {
-            val romTag = when {
-                oplusRom.startsWith("ColorOS", ignoreCase = true) -> oplusRom
-                oplusRom.startsWith("V", ignoreCase = true) -> "ColorOS $oplusRom"
-                else -> "ColorOS V$oplusRom"
-            }
-            "$baseInfo · $romTag"
-        } else {
-            baseInfo
-        }
+        return "Android ${Build.VERSION.RELEASE}"
     }
 
     private fun getBuildVersion(): String {
