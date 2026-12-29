@@ -1,4 +1,4 @@
-﻿package io.github.windowslpg.oplus_toolkit.ui.screen
+package io.github.windowslpg.oplus_toolkit.ui.screen
 
 import android.app.Application
 import android.net.Uri
@@ -57,26 +57,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 val rules = repository.loadRules()
 
+                val screenResult = ScreenDetectionManager.detectScreen(getApplication(), rules)
                 val items = HardwareCategory.entries.map { category ->
-                    if (category == HardwareCategory.SCREEN) {
-                        val screenResult = ScreenDetectionManager.detectScreen(getApplication(), rules)
-                        HardwareItem(
+                    when (category) {
+                        HardwareCategory.SCREEN -> HardwareItem(
                             category = category,
                             rawCode = screenResult.rawCode,
                             vendorName = screenResult.parsedVendor,
                             readSuccess = !screenResult.rawCode.startsWith("未能读取"),
                             detectionSource = screenResult.nodePath
                         )
-                    } else {
-                        val rawCode = DevInfoReader.readRawNode(category)
-                        val vendorName = HardwareParserEngine.parse(category, rawCode, rules)
-                        HardwareItem(
-                            category = category,
-                            rawCode = rawCode,
-                            vendorName = vendorName,
-                            readSuccess = !rawCode.startsWith("无法获取"),
-                            detectionSource = category.nodePath
-                        )
+                        HardwareCategory.TOUCH -> {
+                            val touchResult = screenResult.touchResult
+                            if (touchResult != null) {
+                                HardwareItem(
+                                    category = category,
+                                    rawCode = touchResult.rawCode,
+                                    vendorName = touchResult.parsedVendor,
+                                    readSuccess = !touchResult.rawCode.startsWith("未能读取"),
+                                    detectionSource = touchResult.nodePath
+                                )
+                            } else {
+                                HardwareItem(
+                                    category = category,
+                                    rawCode = "未能读取到触控参数",
+                                    vendorName = "未识别到触控 IC",
+                                    readSuccess = false,
+                                    detectionSource = "未知节点"
+                                )
+                            }
+                        }
+                        else -> {
+                            val rawCode = DevInfoReader.readRawNode(category)
+                            val vendorName = HardwareParserEngine.parse(category, rawCode, rules)
+                            HardwareItem(
+                                category = category,
+                                rawCode = rawCode,
+                                vendorName = vendorName,
+                                readSuccess = !rawCode.startsWith("无法获取"),
+                                detectionSource = category.nodePath
+                            )
+                        }
                     }
                 }
 

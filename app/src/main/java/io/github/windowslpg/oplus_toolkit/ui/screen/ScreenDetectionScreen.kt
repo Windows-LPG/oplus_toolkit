@@ -1,4 +1,4 @@
-﻿package io.github.windowslpg.oplus_toolkit.ui.screen
+package io.github.windowslpg.oplus_toolkit.ui.screen
 
 import androidx.activity.compose.BackHandler
 
@@ -59,6 +59,7 @@ fun ScreenDetectionScreen(
     BackHandler(onBack = onBack)
 
     val screenItem = uiState.hardwareList.firstOrNull { it.category == HardwareCategory.SCREEN }
+    val touchItem = uiState.hardwareList.firstOrNull { it.category == HardwareCategory.TOUCH }
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { message ->
@@ -169,7 +170,7 @@ fun ScreenDetectionScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "优先读取 /proc/cmdline 内核启动参数中 panel 面板代号，并结合 /proc/devinfo/tp 节点比对本地规则字典，精准识别屏幕面板供应商及具体代号。",
+                                    text = "优先读取 /proc/cmdline 内核启动参数中 panel 面板代号与 touch_panel 触控参数，并结合 /proc/devinfo/tp 节点比对本地规则字典，精准识别屏幕面板与触控 IC 供应商及具体代号。",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -202,6 +203,13 @@ fun ScreenDetectionScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    // 触控硬件卡片
+                    if (touchItem != null) {
+                        item {
+                            HardwareCard(item = touchItem)
                         }
                     }
 

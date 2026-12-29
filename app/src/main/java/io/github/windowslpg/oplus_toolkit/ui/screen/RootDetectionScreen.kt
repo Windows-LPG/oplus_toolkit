@@ -140,7 +140,9 @@ fun RootDetectionScreen(
                 }
             } else {
                 val storageAndMemoryItems = remember(uiState.hardwareList) {
-                    uiState.hardwareList.filter { it.category != HardwareCategory.SCREEN }
+                    uiState.hardwareList.filter {
+                        it.category != HardwareCategory.SCREEN && it.category != HardwareCategory.TOUCH
+                    }
                 }
 
                 LazyColumn(

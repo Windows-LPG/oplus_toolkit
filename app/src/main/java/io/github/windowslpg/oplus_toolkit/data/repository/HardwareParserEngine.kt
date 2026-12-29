@@ -12,6 +12,7 @@ object HardwareParserEngine {
 
         val rulesMap = when (category) {
             HardwareCategory.SCREEN -> dictionary.lcd
+            HardwareCategory.TOUCH -> dictionary.touch
             HardwareCategory.RAM -> dictionary.ddr
             HardwareCategory.ROM -> dictionary.ufs
         }
@@ -28,7 +29,8 @@ object HardwareParserEngine {
 
         // 3. 包含子串匹配 (如果原始代号长文本包含字典 Key，或者 Key 包含原始代号)
         rulesMap.entries.firstOrNull {
-            rawCode.contains(it.key, ignoreCase = true) || it.key.contains(rawCode, ignoreCase = true)
+            rawCode.contains(it.key, ignoreCase = true) ||
+                (rawCode.length >= 3 && it.key.contains(rawCode, ignoreCase = true))
         }?.let { return it.value }
 
         return "未知厂商代号 ($rawCode)"
@@ -36,6 +38,10 @@ object HardwareParserEngine {
 
     fun parseScreen(rawCode: String, dictionary: RuleDictionary): String {
         return parse(HardwareCategory.SCREEN, rawCode, dictionary)
+    }
+
+    fun parseTouch(rawCode: String, dictionary: RuleDictionary): String {
+        return parse(HardwareCategory.TOUCH, rawCode, dictionary)
     }
 
     private fun String.equalsIgnoreCase(other: String): Boolean =

@@ -16,18 +16,70 @@ enum class ScreenDetectionSource(val displayName: String) {
 }
 
 @Keep
-data class ScreenDetectionResult(
+data class TouchDetectionResult(
     val rawCode: String,
     val parsedVendor: String,
     val source: ScreenDetectionSource,
     val nodePath: String
 )
 
+@Keep
+data class ScreenDetectionResult(
+    val rawCode: String,
+    val parsedVendor: String,
+    val source: ScreenDetectionSource,
+    val nodePath: String,
+    val touchResult: TouchDetectionResult? = null
+)
+
 object ScreenDetectionManager {
 
     suspend fun detectScreen(context: Context, rules: RuleDictionary): ScreenDetectionResult = withContext(Dispatchers.IO) {
+        var cachedTpContent: String? = null
+        suspend fun readTpNodeOnce(): String {
+            cachedTpContent?.let { return it }
+            return RootShellExecutor.executeCommand("cat /proc/devinfo/tp").also {
+                cachedTpContent = it
+            }
+        }
+
         // 1. 第一优先级（最高准度）：使用 Root 命令安全读取 /proc/cmdline
         val cmdline = RootShellExecutor.executeCommand("cat /proc/cmdline")
+        val touchPanelSegment = if (isValidContent(cmdline)) {
+            extractTouchPanelSegment(cmdline)
+        } else {
+            null
+        }
+        val cmdlineTouchResult = touchPanelSegment?.let { parseTouchFromCmdline(it, rules) }
+
+        suspend fun resolveTouchResult(): TouchDetectionResult {
+            if (cmdlineTouchResult != null && !cmdlineTouchResult.parsedVendor.startsWith("未知触控代号")) {
+                return cmdlineTouchResult
+            }
+            val tpContent = readTpNodeOnce()
+            if (isValidContent(tpContent)) {
+                val tpTouchResult = parseTouchFromTpNode(tpContent, rules)
+                if (tpTouchResult != null) {
+                    return tpTouchResult
+                }
+                if (cmdlineTouchResult != null) {
+                    return cmdlineTouchResult
+                }
+                return TouchDetectionResult(
+                    rawCode = tpContent,
+                    parsedVendor = "未知触控代号",
+                    source = ScreenDetectionSource.TP_NODE,
+                    nodePath = "/proc/devinfo/tp"
+                )
+            }
+            return cmdlineTouchResult ?: TouchDetectionResult(
+                rawCode = "未能读取到触控参数",
+                parsedVendor = "未识别到触控 IC",
+                source = ScreenDetectionSource.NONE,
+                nodePath = "未知节点"
+            )
+        }
+
         if (isValidContent(cmdline)) {
             val cmdlineVendorResult = parseCmdline(cmdline, rules)
             if (cmdlineVendorResult != null) {
@@ -35,13 +87,14 @@ object ScreenDetectionManager {
                     rawCode = cmdlineVendorResult.rawSnippet,
                     parsedVendor = cmdlineVendorResult.vendorName,
                     source = ScreenDetectionSource.CMDLINE,
-                    nodePath = "/proc/cmdline"
+                    nodePath = "/proc/cmdline",
+                    touchResult = resolveTouchResult()
                 )
             }
         }
 
         // 2. 第二优先级：使用 Root 命令读取 /proc/devinfo/tp 节点并做包含匹配
-        val tpContent = RootShellExecutor.executeCommand("cat /proc/devinfo/tp")
+        val tpContent = readTpNodeOnce()
         if (isValidContent(tpContent)) {
             val vendor = parseTpNodeContent(tpContent, rules)
             if (vendor != null) {
@@ -49,7 +102,8 @@ object ScreenDetectionManager {
                     rawCode = tpContent,
                     parsedVendor = vendor,
                     source = ScreenDetectionSource.TP_NODE,
-                    nodePath = "/proc/devinfo/tp"
+                    nodePath = "/proc/devinfo/tp",
+                    touchResult = resolveTouchResult()
                 )
             }
         }
@@ -62,7 +116,8 @@ object ScreenDetectionManager {
                 rawCode = lcdContent,
                 parsedVendor = vendor,
                 source = ScreenDetectionSource.LCD_NODE,
-                nodePath = "/proc/devinfo/lcd"
+                nodePath = "/proc/devinfo/lcd",
+                touchResult = resolveTouchResult()
             )
         }
 
@@ -71,11 +126,74 @@ object ScreenDetectionManager {
             rawCode = "未能读取到屏幕参数",
             parsedVendor = "未识别到屏幕模组",
             source = ScreenDetectionSource.NONE,
-            nodePath = "未知节点"
+            nodePath = "未知节点",
+            touchResult = resolveTouchResult()
         )
     }
 
     private data class CmdlineMatch(val rawSnippet: String, val vendorName: String)
+
+    private fun extractTouchPanelSegment(cmdline: String): String? {
+        return cmdline.split(" ", "\t", "\n").firstOrNull {
+            it.contains("touch_panel", ignoreCase = true)
+        }
+    }
+
+    // 从 touch_panel0=0:synaptics-s3910:tianma 中提取中间触控 IC 字段，避免误匹配末尾屏幕厂商
+    private fun extractTouchIcCode(touchPanelSegment: String): String {
+        val parts = touchPanelSegment.split(":")
+        return if (parts.size >= 2 && parts[1].isNotBlank()) {
+            parts[1].trim()
+        } else {
+            touchPanelSegment.trim()
+        }
+    }
+
+    private fun parseTouchFromCmdline(touchPanelSegment: String, rules: RuleDictionary): TouchDetectionResult {
+        val icCode = extractTouchIcCode(touchPanelSegment)
+        val vendor = matchTouchVendor(icCode, rules) ?: "未知触控代号 ($icCode)"
+        return TouchDetectionResult(
+            rawCode = touchPanelSegment,
+            parsedVendor = vendor,
+            source = ScreenDetectionSource.CMDLINE,
+            nodePath = "/proc/cmdline"
+        )
+    }
+
+    private fun parseTouchFromTpNode(tpContent: String, rules: RuleDictionary): TouchDetectionResult? {
+        val touchSegment = extractTouchPanelSegment(tpContent)
+        val targetText = touchSegment?.let { extractTouchIcCode(it) } ?: tpContent
+        val vendor = matchTouchVendor(targetText, rules) ?: return null
+        return TouchDetectionResult(
+            rawCode = tpContent,
+            parsedVendor = vendor,
+            source = ScreenDetectionSource.TP_NODE,
+            nodePath = "/proc/devinfo/tp"
+        )
+    }
+
+    private fun matchTouchVendor(text: String, rules: RuleDictionary): String? {
+        val lower = text.lowercase()
+
+        // 字典规则匹配优先
+        rules.touch.entries.firstOrNull { lower.contains(it.key.lowercase()) }?.let {
+            return it.value
+        }
+
+        // 兼容旧版在线规则（无 touch 字段）时的常见触控 IC 厂商兜底
+        return when {
+            lower.contains("synaptics") || lower.contains("syna") -> "新思 (Synaptics)"
+            lower.contains("goodix") -> "汇顶 (Goodix)"
+            lower.contains("focaltech") -> "敦泰 (FocalTech)"
+            lower.contains("novatek") || lower.contains("nvt") -> "联咏 (Novatek)"
+            lower.contains("ilitek") -> "奕力 (Ilitek)"
+            lower.contains("himax") -> "奇景 (Himax)"
+            lower.contains("chipone") || lower.contains("icnl") -> "集创北方 (Chipone)"
+            lower.contains("stmicro") || lower.contains("st_fts") -> "意法半导体 (STMicroelectronics)"
+            lower.contains("samsung") || lower.contains("sec_ts") || lower.contains("s6sy") -> "三星 (Samsung)"
+            else -> null
+        }
+    }
 
     private fun parseCmdline(cmdline: String, rules: RuleDictionary): CmdlineMatch? {
         // 提取面板代号上下文，适配高通 (mdss_dsi_panel_) 与联发科 (panel_)
@@ -83,9 +201,7 @@ object ScreenDetectionManager {
         val match = regex.find(cmdline)
         
         // 提取 touch_panel 参数作为辅助展示
-        val touchPanelSegment = cmdline.split(" ", "\t", "\n").firstOrNull {
-            it.contains("touch_panel", ignoreCase = true)
-        }
+        val touchPanelSegment = extractTouchPanelSegment(cmdline)
 
         if (match != null) {
             val fullSnippet = match.value

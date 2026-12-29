@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,6 +54,7 @@ fun HardwareCard(
 
     val icon = when (item.category) {
         HardwareCategory.SCREEN -> Icons.Default.Tv
+        HardwareCategory.TOUCH -> Icons.Default.TouchApp
         HardwareCategory.RAM -> Icons.Default.Memory
         HardwareCategory.ROM -> Icons.Default.DeveloperBoard
     }
