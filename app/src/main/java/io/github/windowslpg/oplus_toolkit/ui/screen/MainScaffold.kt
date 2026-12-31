@@ -29,6 +29,7 @@ fun MainScaffold(
     onNavigateToRoot: () -> Unit = {},
     onNavigateToNonRoot: () -> Unit = {},
     onNavigateToScreenDetection: () -> Unit = {},
+    onNavigateToBatteryDetection: () -> Unit = {},
     onNavigateToOtherFeatures: () -> Unit = {},
     onNavigateToThemeSettings: () -> Unit = {},
     onNavigateToOnlineUpdate: () -> Unit = {},
@@ -91,6 +92,7 @@ fun MainScaffold(
                     onNavigateToRoot = onNavigateToRoot,
                     onNavigateToNonRoot = onNavigateToNonRoot,
                     onNavigateToScreenDetection = onNavigateToScreenDetection,
+                    onNavigateToBatteryDetection = onNavigateToBatteryDetection,
                     onNavigateToOtherFeatures = onNavigateToOtherFeatures
                 )
                 1 -> SettingsScreen(

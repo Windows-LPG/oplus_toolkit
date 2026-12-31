@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.windowslpg.oplus_toolkit.ui.components.AppUpdateDialog
 import io.github.windowslpg.oplus_toolkit.ui.screen.AboutScreen
+import io.github.windowslpg.oplus_toolkit.ui.screen.BatteryDetectionScreen
 import io.github.windowslpg.oplus_toolkit.ui.screen.MainScaffold
 import io.github.windowslpg.oplus_toolkit.ui.screen.MainViewModel
 import io.github.windowslpg.oplus_toolkit.ui.screen.NonRootDetectionScreen
@@ -46,6 +47,7 @@ enum class AppScreen {
     ROOT_DETECTION,
     NON_ROOT_DETECTION,
     SCREEN_DETECTION,
+    BATTERY_DETECTION,
     OTHER_FEATURES,
     THEME_SETTINGS,
     ONLINE_UPDATE,
@@ -144,6 +146,7 @@ fun MainAppNav() {
                     onNavigateToRoot = { currentScreen = AppScreen.ROOT_DETECTION },
                     onNavigateToNonRoot = { currentScreen = AppScreen.NON_ROOT_DETECTION },
                     onNavigateToScreenDetection = { currentScreen = AppScreen.SCREEN_DETECTION },
+                    onNavigateToBatteryDetection = { currentScreen = AppScreen.BATTERY_DETECTION },
                     onNavigateToOtherFeatures = { currentScreen = AppScreen.OTHER_FEATURES },
                     onNavigateToThemeSettings = { currentScreen = AppScreen.THEME_SETTINGS },
                     onNavigateToOnlineUpdate = { currentScreen = AppScreen.ONLINE_UPDATE },
@@ -163,6 +166,12 @@ fun MainAppNav() {
             }
             AppScreen.SCREEN_DETECTION -> {
                 ScreenDetectionScreen(
+                    viewModel = mainViewModel,
+                    onBack = onBackToScaffold
+                )
+            }
+            AppScreen.BATTERY_DETECTION -> {
+                BatteryDetectionScreen(
                     viewModel = mainViewModel,
                     onBack = onBackToScaffold
                 )
